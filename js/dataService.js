@@ -243,15 +243,70 @@ const DataService = (() => {
     /**
      * שמירת מנוי הפוש של האמא במסד הנתונים
      */
-    savePushSubscription(momId, subscriptionJson) {
-      if (!momId || !subscriptionJson) return;
+    async savePushSubscription(momId, subscriptionJson) {
+      if (!momId || !subscriptionJson) return false;
       const state = loadState();
       state.pushSubscriptions = state.pushSubscriptions || {};
       state.pushSubscriptions[momId] = {
         ...subscriptionJson,
         updatedAt: Date.now()
       };
+      state.lastUpdatedAt = Date.now();
+      memoryCache = state;
+      if (isCloudMode()) {
+        await pushToCloud(state);
+        return cloudSyncStatus === 'synced';
+      }
       saveState(state, false);
+      return true;
+    },
+
+    deleteMomProfile(momId) {
+      if (!momId) return false;
+      const state = loadState();
+      const exists = state.moms.some((m) => m.id === momId);
+      if (!exists) return false;
+
+      const momSlotIds = new Set(
+        state.slots.filter((s) => s.momId === momId).map((s) => s.id)
+      );
+      state.moms = state.moms.filter((m) => m.id !== momId);
+      state.slots = state.slots.filter((s) => s.momId !== momId);
+
+      Object.keys(state.matchDecisions || {}).forEach((mId) => {
+        const referencesMomSlot = Array.from(momSlotIds).some((sId) => mId.includes(sId));
+        if (referencesMomSlot) {
+          delete state.matchDecisions[mId];
+          return;
+        }
+        const dec = state.matchDecisions[mId];
+        if (dec) {
+          if (Array.isArray(dec.approvals)) {
+            dec.approvals = dec.approvals.filter((id) => id !== momId);
+          }
+          if (Array.isArray(dec.skippedBy)) {
+            dec.skippedBy = dec.skippedBy.filter((id) => id !== momId);
+          }
+          if (Array.isArray(dec.joinedMomIds)) {
+            dec.joinedMomIds = dec.joinedMomIds.filter((id) => id !== momId);
+          }
+        }
+      });
+
+      if (state.pushSubscriptions && state.pushSubscriptions[momId]) {
+        delete state.pushSubscriptions[momId];
+      }
+
+      if (this.getActiveMomId() === momId) {
+        try {
+          localStorage.removeItem(AppConfig.ACTIVE_MOM_KEY);
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      saveState(state);
+      return true;
     },
 
     addSlot({ momId, weekKey, dayIndex, type, startTime, endTime }) {

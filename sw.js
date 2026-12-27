@@ -3,7 +3,7 @@
  * מאפשר התקנה כ-PWA למסך הבית וקבלת התראות Web Push גם כשהאפליקציה סגורה (אנדרואיד + אייפון).
  */
 
-const CACHE_NAME = 'mommymatch-v4';
+const CACHE_NAME = 'mommymatch-v5';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

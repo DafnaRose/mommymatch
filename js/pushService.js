@@ -9,6 +9,7 @@
 const PushService = (() => {
   let swRegistration = null;
   let cachedVapidPublicKey = null;
+  let promptDismissedInMemory = false;
 
   function isHostedHttp() {
     try {
@@ -77,19 +78,43 @@ const PushService = (() => {
     return Notification.permission; // 'default' | 'granted' | 'denied'
   }
 
-  function shouldShowOneTimePrompt(momId) {
-    if (!momId || !isSupported()) return false;
-    if (Notification.permission !== 'default') return false;
+  function hasDismissedCookie() {
     try {
-      return localStorage.getItem(AppConfig.PUSH_PROMPT_DISMISSED_KEY) !== '1';
+      return document.cookie
+        .split(';')
+        .some((c) => c.trim().startsWith(`${AppConfig.PUSH_PROMPT_DISMISSED_KEY}=1`));
     } catch (e) {
-      return true;
+      return false;
     }
   }
 
+  function shouldShowOneTimePrompt(momId) {
+    if (!momId || !isSupported()) return false;
+    if (Notification.permission !== 'default') return false;
+    if (promptDismissedInMemory || hasDismissedCookie()) return false;
+    try {
+      if (localStorage.getItem(AppConfig.PUSH_PROMPT_DISMISSED_KEY) === '1') return false;
+      if (sessionStorage.getItem(AppConfig.PUSH_PROMPT_DISMISSED_KEY) === '1') return false;
+    } catch (e) {
+      // ignore
+    }
+    return true;
+  }
+
   function markPromptSeen() {
+    promptDismissedInMemory = true;
     try {
       localStorage.setItem(AppConfig.PUSH_PROMPT_DISMISSED_KEY, '1');
+    } catch (e) {
+      // ignore
+    }
+    try {
+      sessionStorage.setItem(AppConfig.PUSH_PROMPT_DISMISSED_KEY, '1');
+    } catch (e) {
+      // ignore
+    }
+    try {
+      document.cookie = `${AppConfig.PUSH_PROMPT_DISMISSED_KEY}=1; max-age=31536000; path=/; SameSite=Lax`;
     } catch (e) {
       // ignore
     }
@@ -125,7 +150,7 @@ const PushService = (() => {
       }
 
       const subJson = subscription.toJSON();
-      DataService.savePushSubscription(momId, subJson);
+      await DataService.savePushSubscription(momId, subJson);
       return { ok: true, subscription: subJson };
     } catch (e) {
       return { ok: false, reason: 'error' };
@@ -153,10 +178,10 @@ const PushService = (() => {
    */
   async function notifyMatchEvent({ recipientMomIds, title, body }) {
     if (!isHostedHttp() || !Array.isArray(recipientMomIds) || recipientMomIds.length === 0) {
-      return;
+      return { ok: false, sent: 0 };
     }
     try {
-      await fetch('/api/send-push', {
+      const res = await fetch('/api/send-push', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -166,8 +191,42 @@ const PushService = (() => {
           url: '/?screen=matches'
         })
       });
+      if (!res.ok) return { ok: false, sent: 0 };
+      return await res.json();
     } catch (e) {
-      // לא מפריעים לחוויית המשתמש אם השרת לא זמין בתצוגה מקדימה
+      return { ok: false, sent: 0 };
+    }
+  }
+
+  async function sendTestPush(momId) {
+    if (!momId) return { ok: false, reason: 'no_mom' };
+    if (!isSupported()) return { ok: false, reason: 'unsupported' };
+
+    const enabled = await enableNotificationsForMom(momId);
+    if (!enabled.ok) return enabled;
+
+    try {
+      const res = await fetch('/api/send-push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          recipientMomIds: [momId],
+          directSubscription: enabled.subscription,
+          title: 'mommymatch · בדיקת התראות 🔔',
+          body: 'מעולה! התראות הפוש עובדות אצלך — תקבלי עדכון על מאץ׳ים גם כשהאפליקציה סגורה.',
+          url: '/?screen=matches'
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        return { ok: false, reason: data.error || 'server_error' };
+      }
+      const sentCount = Array.isArray(data.results)
+        ? data.results.filter((r) => r.ok).length
+        : 0;
+      return sentCount > 0 ? { ok: true, sent: sentCount } : { ok: false, reason: 'delivery_failed' };
+    } catch (e) {
+      return { ok: false, reason: 'network_error' };
     }
   }
 
@@ -180,6 +239,7 @@ const PushService = (() => {
     markPromptSeen,
     enableNotificationsForMom,
     syncExistingSubscription,
-    notifyMatchEvent
+    notifyMatchEvent,
+    sendTestPush
   };
 })();

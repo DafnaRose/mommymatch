@@ -79,7 +79,7 @@
     </div>
   </nav>
 
-  <!-- מודאל פרטי אמא ותינוק (ללא טלפון!) -->
+  <!-- מודאל פרטי אמא ותינוק -->
   <div id="mom-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-4">
     <div class="w-full max-w-sm bg-white rounded-3xl p-5 shadow-xl space-y-4">
       <div id="mom-modal-body"></div>
@@ -92,6 +92,24 @@
   <!-- מודאל חגיגת מאץ׳ סגור -->
   <div id="celebration-modal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4">
     <div id="celebration-modal-body" class="w-full max-w-sm bg-white rounded-3xl p-6 shadow-xl"></div>
+  </div>
+
+  <!-- מודאל אישור לפני מחיקה -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-3xl p-5 shadow-xl space-y-4">
+      <div class="space-y-1.5">
+        <h3 id="confirm-modal-title" class="text-base font-extrabold text-[#2E2A27]">אישור מחיקה</h3>
+        <p id="confirm-modal-message" class="text-xs text-[#6B645C] leading-relaxed"></p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="confirm-modal-cancel" class="py-2.5 rounded-2xl bg-[#F4ECE4] text-sm font-bold text-[#5C534B] hover:bg-[#EADFD4] transition">
+          ביטול
+        </button>
+        <button type="button" id="confirm-modal-ok" class="py-2.5 rounded-2xl bg-rose-600 text-sm font-extrabold text-white shadow-sm hover:opacity-95 transition">
+          כן, למחוק
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- הודעת Toast -->

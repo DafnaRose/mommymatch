@@ -3,7 +3,7 @@
  */
 
 const ProfileScreen = {
-  render({ mom, onSave, onSwitchMom, onEnablePush, onShowToast }) {
+  render({ mom, onSave, onSwitchMom, onEnablePush, onTestPush, onDeleteMom, onShowToast }) {
     const safe = AppUtils.escapeHtml;
     const isNew = !mom;
     const data = mom || {
@@ -36,10 +36,15 @@ const ProfileScreen = {
     } else if (pushPerm === 'granted') {
       pushStatusBadge = `<span class="text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-semibold">פעיל ✓</span>`;
       pushActionHtml = `
-        <p class="text-xs text-[#6B645C]">תקבלי התראת פוש כשנוצר מאץ׳ חדש או כשאמא שנייה מאשרת מאץ׳ — גם כשהאפליקציה סגורה.</p>
-        <button type="button" id="btn-refresh-push" class="mt-2 px-3 py-1.5 rounded-xl bg-white border border-[#E5DDD5] text-xs font-semibold text-[#2E2A27] hover:bg-[#FAF6F2]">
-          רענון חיבור התראות למכשיר זה
-        </button>`;
+        <p class="text-xs text-[#6B645C]">תקבלי התראת פוש כשנוצר מאץ׳ חדש או כשצד אחד מאשר מאץ׳ — גם כשהאפליקציה סגורה.</p>
+        <div class="flex flex-wrap gap-2 mt-2.5">
+          <button type="button" id="btn-test-push" class="px-3.5 py-2 rounded-xl bg-[#D97757] text-white text-xs font-bold shadow-sm hover:opacity-95 transition">
+            🔔 שלחי לי פוש בדיקה
+          </button>
+          <button type="button" id="btn-refresh-push" class="px-3 py-2 rounded-xl bg-white border border-[#E5DDD5] text-xs font-semibold text-[#2E2A27] hover:bg-[#FAF6F2]">
+            רענון חיבור
+          </button>
+        </div>`;
     } else if (pushPerm === 'denied') {
       pushStatusBadge = `<span class="text-xs px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 font-semibold">חסום בדפדפן</span>`;
       pushActionHtml = `
@@ -48,9 +53,14 @@ const ProfileScreen = {
       pushStatusBadge = `<span class="text-xs px-2.5 py-1 rounded-full bg-[#EFE7DF] text-[#5C534B] font-semibold">כבוי</span>`;
       pushActionHtml = `
         <p class="text-xs text-[#6B645C] mb-2.5">שולחים פוש <strong>רק</strong> על מאץ׳ חדש או אישור מאץ׳ — לא על כל חלון בלוח.</p>
-        <button type="button" id="btn-enable-push-profile" class="w-full py-2.5 rounded-xl bg-[#D97757] text-white font-semibold text-sm shadow-sm hover:opacity-95 transition">
-          🔔 הפעלת התראות פוש למאץ׳ים
-        </button>
+        <div class="space-y-2">
+          <button type="button" id="btn-enable-push-profile" class="w-full py-2.5 rounded-xl bg-[#D97757] text-white font-semibold text-sm shadow-sm hover:opacity-95 transition">
+            🔔 הפעלת התראות פוש למאץ׳ים
+          </button>
+          <button type="button" id="btn-test-push" class="w-full py-2 rounded-xl bg-white border border-[#E5DDD5] text-xs font-bold text-[#2E2A27] hover:bg-[#FAF6F2] transition">
+            🔔 שלחי לי פוש בדיקה
+          </button>
+        </div>
         ${
           !isStandalone
             ? `<p class="text-[11px] text-[#7A7168] mt-2">באייפון: הוסיפי קודם למסך הבית (שתף → הוסף למסך הבית) ופתחי משם.</p>`
@@ -200,7 +210,7 @@ const ProfileScreen = {
                 class="w-full rounded-xl border border-[#BBD8C4] bg-white px-3.5 py-2.5 text-sm font-num text-left text-[#2E2A27] focus:outline-none focus:border-[#2E7D4F]"
               />
               <p class="text-[11px] text-[#3B6B4D] mt-1.5 leading-snug">
-                🔒 המספר <strong>לא מוצג</strong> בלוח המשותף ולא בכרטיסים של כולן — רק במסך המאץ׳, לשתי האימהות שקיבלו מאץ׳.
+                💬 המספר נשמר לנוחות הקבוצה בכרטיס ובמאץ׳ים, לפתיחת שיחת וואטסאפ ישירה בלחיצה.
               </p>
             </div>
 
@@ -259,6 +269,13 @@ const ProfileScreen = {
             </div>`
               : ''
           }
+
+          <!-- מחיקת כרטיס (עם אישור) -->
+          <div class="pt-1 text-center">
+            <button type="button" id="btn-delete-mom" class="text-xs font-semibold text-rose-700 hover:underline px-3 py-1.5">
+              מחיקת הכרטיס של ${safe(data.name)}
+            </button>
+          </div>
         `
             : ''
         }
@@ -324,6 +341,16 @@ const ProfileScreen = {
         const pushBtn = container.querySelector('#btn-enable-push-profile') || container.querySelector('#btn-refresh-push');
         if (pushBtn && onEnablePush) {
           pushBtn.addEventListener('click', onEnablePush);
+        }
+
+        const testPushBtn = container.querySelector('#btn-test-push');
+        if (testPushBtn && onTestPush) {
+          testPushBtn.addEventListener('click', () => onTestPush(testPushBtn));
+        }
+
+        const deleteMomBtn = container.querySelector('#btn-delete-mom');
+        if (deleteMomBtn && onDeleteMom && mom) {
+          deleteMomBtn.addEventListener('click', () => onDeleteMom(mom.id));
         }
 
         container.querySelectorAll('input[name="matchSound"]').forEach((radio) => {

@@ -1,11 +1,10 @@
 /**
  * weeklyBoardScreen.js — הלוח השבועי המשותף
  *
- * כללים:
- * - 3 סוגי חלונות בלבד (need / offer / cowork).
- * - מספר טלפון לעולם לא מוצג כאן!
- * - כפתור מהיר ("אני יכולה לעזור כאן" וכו׳) שממלא מראש את היום והשעות עם אפשרות עריכה.
- * - שורת מסננים גמישה (flex-wrap) שלא נחתכת במובייל.
+ * - 4 סוגי חלונות: צריכה עזרה / יכולה לעזור / לעבוד יחד / מפגש־קפה.
+ * - שורת מסננים מסודרת בגריד נקי שלא נחתכת ולא נשברת במובייל.
+ * - מצב ריק ברור כשהמסנן מסתיר חלונות קיימים, עם כפתור "הציגי הכול".
+ * - כל ימי השבוע מוצגים בלוח, כולל ימים ריקים.
  */
 
 const WeeklyBoardScreen = {
@@ -23,7 +22,8 @@ const WeeklyBoardScreen = {
     onJoinMatch,
     onLeaveMatch,
     onDeleteSlot,
-    onGoAddSlot
+    onGoAddSlot,
+    onAddSlotForDay
   }) {
     const safe = AppUtils.escapeHtml;
     const weekKey = AppUtils.getWeekKey(weekOffset);
@@ -39,32 +39,30 @@ const WeeklyBoardScreen = {
 
     const momsById = Object.fromEntries(state.moms.map((m) => [m.id, m]));
 
-    const weekSlots = state.slots
+    const allWeekSlots = state.slots
       .filter((s) => s.weekKey === weekKey && AppConfig.SLOT_TYPES[s.type])
-      .filter((s) => (filterType === 'all' ? true : s.type === filterType))
       .sort((a, b) => {
         if (a.dayIndex !== b.dayIndex) return a.dayIndex - b.dayIndex;
         return AppUtils.timeToMinutes(a.startTime) - AppUtils.timeToMinutes(b.startTime);
       });
 
+    const weekSlots = allWeekSlots.filter((s) =>
+      filterType === 'all' ? true : s.type === filterType
+    );
+
     const filterPills = [
-      { id: 'all', label: 'הכול' },
+      { id: 'all', label: 'הכול', fullRow: true },
       { id: 'need', label: '💛 צריכה עזרה' },
       { id: 'offer', label: '🌿 יכולה לעזור' },
       { id: 'cowork', label: '💻 לעבוד יחד' },
-      { id: 'social', label: '☕ מפגש / קפה' }
+      { id: 'social', label: '☕ מפגש־קפה' }
     ];
 
-    // קיבוץ לפי ימי השבוע
     const slotsByDay = {};
     weekSlots.forEach((slot) => {
       if (!slotsByDay[slot.dayIndex]) slotsByDay[slot.dayIndex] = [];
       slotsByDay[slot.dayIndex].push(slot);
     });
-
-    const activeDayIndices = Object.keys(slotsByDay)
-      .map(Number)
-      .sort((a, b) => a - b);
 
     const confirmedMatchBySlotId = {};
     (matches || [])
@@ -185,43 +183,77 @@ const WeeklyBoardScreen = {
       `;
     };
 
-    const boardBodyHtml =
-      activeDayIndices.length > 0
-        ? activeDayIndices
-            .map((dayIdx) => {
-              const dayObj = AppConfig.DAYS[dayIdx] || { full: '' };
-              const dateStr = AppUtils.formatDayDate(weekOffset, dayIdx);
-              return `
-                <section class="space-y-2">
-                  <div class="flex items-center justify-between px-1">
-                    <h3 class="text-xs font-extrabold text-[#5C534B]">
-                      ${dayObj.full}
-                    </h3>
-                    <span class="font-num text-xs font-semibold text-[#8A8076]">${dateStr}</span>
-                  </div>
-                  <div class="space-y-2.5">
-                    ${slotsByDay[dayIdx].map(renderSlotCard).join('')}
-                  </div>
-                </section>
-              `;
-            })
-            .join('')
-        : `
-          <div class="soft-card p-6 text-center space-y-3">
-            <div class="text-3xl">🗓️</div>
-            <h3 class="text-base font-extrabold text-[#2E2A27]">עדיין אין חלונות בשבוע הזה</h3>
-            <p class="text-xs text-[#6B645C] leading-relaxed max-w-xs mx-auto">
-              הוסיפי חלון של צריכה עזרה, יכולה לעזור או לעבוד יחד — ברגע שיש חפיפה של שעה לפחות עם אמא אחרת, ייווצר לכן מאץ׳.
-            </p>
-            <button
-              type="button"
-              id="btn-empty-add-slot"
-              class="px-5 py-2.5 rounded-2xl bg-[#D97757] text-white text-sm font-bold shadow-sm hover:opacity-95 transition"
-            >
-              + הוספת חלון ראשון לשבוע
-            </button>
-          </div>
+    const renderAllDaysHtml = () =>
+      AppConfig.DAYS.map((dayObj) => {
+        const daySlots = slotsByDay[dayObj.index] || [];
+        const dateStr = AppUtils.formatDayDate(weekOffset, dayObj.index);
+        return `
+          <section class="space-y-2">
+            <div class="flex items-center justify-between px-1">
+              <h3 class="text-xs font-extrabold text-[#5C534B]">
+                ${dayObj.full}
+              </h3>
+              <span class="font-num text-xs font-semibold text-[#8A8076]">${dateStr}</span>
+            </div>
+            ${
+              daySlots.length > 0
+                ? `<div class="space-y-2.5">${daySlots.map(renderSlotCard).join('')}</div>`
+                : `<div class="rounded-2xl border border-dashed border-[#E5DDD5] bg-white/60 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                    <span class="text-xs text-[#8A8076]">אין חלונות ביום זה</span>
+                    <button
+                      type="button"
+                      data-add-for-day="${dayObj.index}"
+                      class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-[#F5EFE9] text-[#6B645C] hover:bg-[#EADFD4] hover:text-[#2E2A27] transition"
+                    >
+                      + הוסיפי
+                    </button>
+                  </div>`
+            }
+          </section>
         `;
+      }).join('');
+
+    let boardBodyHtml = '';
+    if (filterType !== 'all' && weekSlots.length === 0 && allWeekSlots.length > 0) {
+      const filterMeta = AppConfig.SLOT_TYPES[filterType];
+      const filterLabel = filterMeta ? filterMeta.label : '';
+      boardBodyHtml = `
+        <div class="soft-card p-6 text-center space-y-3">
+          <div class="text-2xl">${filterMeta ? filterMeta.emoji : '🔍'}</div>
+          <h3 class="text-base font-extrabold text-[#2E2A27]">אין חלונות מסוג ${safe(filterLabel)} השבוע</h3>
+          <p class="text-xs text-[#6B645C]">
+            יש <span class="font-num font-bold">${allWeekSlots.length}</span> חלונות מסוגים אחרים בלוח השבועי.
+          </p>
+          <button
+            type="button"
+            id="btn-reset-filter"
+            class="px-5 py-2.5 rounded-2xl bg-[#2E2A27] text-white text-sm font-bold shadow-sm hover:opacity-95 transition"
+          >
+            הציגי הכול
+          </button>
+        </div>
+      `;
+    } else if (allWeekSlots.length === 0) {
+      boardBodyHtml = `
+        <div class="soft-card p-5 text-center space-y-2.5">
+          <div class="text-2xl">🗓️</div>
+          <h3 class="text-sm font-extrabold text-[#2E2A27]">עדיין אין חלונות בשבוע הזה</h3>
+          <p class="text-xs text-[#6B645C] leading-relaxed max-w-xs mx-auto">
+            הוסיפי חלון ללוח — ברגע שיש חפיפה של 60 דקות לפחות עם אמא אחרת, ייווצר לכן מאץ׳.
+          </p>
+          <button
+            type="button"
+            id="btn-empty-add-slot"
+            class="px-5 py-2 rounded-2xl bg-[#D97757] text-white text-xs font-bold shadow-sm hover:opacity-95 transition"
+          >
+            + הוספת חלון ראשון לשבוע
+          </button>
+        </div>
+        ${renderAllDaysHtml()}
+      `;
+    } else {
+      boardBodyHtml = renderAllDaysHtml();
+    }
 
     const html = `
       <div class="space-y-4 fade-in pb-4">
@@ -239,15 +271,15 @@ const WeeklyBoardScreen = {
           </button>
         </div>
 
-        <!-- שורת מסננים גמישה (עוטפת שורות ולא נחתכת) -->
-        <div class="flex flex-wrap gap-1.5" role="group" aria-label="סינון סוג חלון">
+        <!-- שורת מסננים מאוזנת למובייל (לא נחתכת ולא נשברת בצורה מבלבלת) -->
+        <div class="grid grid-cols-2 gap-1.5" role="group" aria-label="סינון סוג חלון">
           ${filterPills
             .map(
               (p) => `
             <button
               type="button"
               data-filter="${p.id}"
-              class="px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+              class="${p.fullRow ? 'col-span-2' : ''} w-full px-3 py-2 rounded-xl text-xs font-bold border whitespace-nowrap text-center transition ${
                 filterType === p.id
                   ? 'bg-[#2E2A27] text-white border-[#2E2A27] shadow-sm'
                   : 'bg-white text-[#5C534B] border-[#E5DDD5] hover:bg-[#FAF6F2]'
@@ -278,6 +310,11 @@ const WeeklyBoardScreen = {
           btn.addEventListener('click', () => onChangeFilter(btn.dataset.filter));
         });
 
+        const resetFilterBtn = container.querySelector('#btn-reset-filter');
+        if (resetFilterBtn) {
+          resetFilterBtn.addEventListener('click', () => onChangeFilter('all'));
+        }
+
         container.querySelectorAll('[data-open-mom]').forEach((btn) => {
           btn.addEventListener('click', () => onOpenMomCard(btn.dataset.openMom));
         });
@@ -302,6 +339,14 @@ const WeeklyBoardScreen = {
         container.querySelectorAll('[data-leave-match]').forEach((btn) => {
           btn.addEventListener('click', () => {
             if (onLeaveMatch) onLeaveMatch(btn.dataset.leaveMatch);
+          });
+        });
+
+        container.querySelectorAll('[data-add-for-day]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const dayIdx = Number(btn.dataset.addForDay);
+            if (onAddSlotForDay) onAddSlotForDay(dayIdx);
+            else if (onGoAddSlot) onGoAddSlot();
           });
         });
 

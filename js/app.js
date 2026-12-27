@@ -97,13 +97,54 @@ const App = (() => {
             : ''
         }
 
-        <p class="text-[11px] text-[#8A8076] text-center">
-          🔒 מספר הטלפון מוצג רק במסך המאץ׳ לאחר שיש התאמה.
-        </p>
+        ${
+          mom.phone
+            ? `
+          <button
+            type="button"
+            id="btn-modal-wa"
+            class="w-full py-2.5 px-3.5 rounded-xl bg-[#25D366] text-white font-extrabold text-sm shadow-sm hover:opacity-95 transition flex items-center justify-center gap-2"
+          >
+            <span>💬 דברי איתה בוואטסאפ</span>
+            <span class="font-num text-xs bg-white/20 px-2 py-0.5 rounded-lg" dir="ltr">${safe(mom.phone)}</span>
+          </button>`
+            : ''
+        }
       </div>
     `;
 
+    const waBtn = body.querySelector('#btn-modal-wa');
+    if (waBtn && mom.phone) {
+      waBtn.addEventListener('click', () => {
+        AppUtils.openWhatsAppShare(`היי ${mom.name}, ראיתי את הכרטיס שלך ב־mommymatch 💛`, mom.phone);
+      });
+    }
+
     modal.classList.remove('hidden');
+  }
+
+  let confirmCallback = null;
+
+  function openConfirmModal({ title, message, confirmLabel = 'כן, למחוק', onConfirm }) {
+    const modal = document.getElementById('confirm-modal');
+    const titleEl = document.getElementById('confirm-modal-title');
+    const msgEl = document.getElementById('confirm-modal-message');
+    const okBtn = document.getElementById('confirm-modal-ok');
+    if (!modal || !titleEl || !msgEl || !okBtn) {
+      if (window.confirm(message)) onConfirm();
+      return;
+    }
+    titleEl.textContent = title || 'אישור מחיקה';
+    msgEl.textContent = message || '';
+    okBtn.textContent = confirmLabel;
+    confirmCallback = onConfirm;
+    modal.classList.remove('hidden');
+  }
+
+  function closeConfirmModal() {
+    const modal = document.getElementById('confirm-modal');
+    if (modal) modal.classList.add('hidden');
+    confirmCallback = null;
   }
 
   function closeMomModal() {
@@ -380,6 +421,26 @@ const App = (() => {
     render();
   }
 
+  async function handleSendTestPush(activeMomId, btnEl) {
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = 'שולח פוש בדיקה...';
+    }
+    const res = await PushService.sendTestPush(activeMomId);
+    if (res.ok) {
+      showToast('פוש בדיקה נשלח! בדקי את ההתראות במכשיר 🔔');
+    } else if (res.reason === 'denied') {
+      showToast('הרשאת ההתראות חסומה בדפדפן.');
+    } else if (res.reason === 'missing_vapid') {
+      showToast('חסרים מפתחות VAPID במשתני הסביבה של Cloudflare.');
+    } else if (res.reason === 'unsupported') {
+      showToast('באייפון יש להוסיף קודם למסך הבית ולפתוח משם.');
+    } else {
+      showToast('לא הצלחנו לשלוח פוש בדיקה — ודאי שהתראות מאושרות.');
+    }
+    render();
+  }
+
   /**
    * הוספת חלון חדש + שליחת פוש רק אם נוצר מאץ׳ חדש!
    */
@@ -613,13 +674,29 @@ const App = (() => {
           render();
         },
         onDeleteSlot: (slotId) => {
-          if (DataService.deleteSlot(slotId, activeMomId)) {
-            showToast('החלון נמחק מהלוח.');
-            render();
-          }
+          const targetSlot = state.slots.find((s) => s.id === slotId);
+          if (!targetSlot) return;
+          const dayFull = (AppConfig.DAYS[targetSlot.dayIndex] || {}).full || '';
+          const typeLabel = (AppConfig.SLOT_TYPES[targetSlot.type] || {}).label || '';
+          openConfirmModal({
+            title: `למחוק את החלון של ${activeMom.name}?`,
+            message: `${typeLabel} · ${dayFull} ${targetSlot.startTime}–${targetSlot.endTime}. אם נכנסת בטעות בשם של אמא אחרת, לחצי ביטול.`,
+            confirmLabel: 'כן, למחוק חלון',
+            onConfirm: () => {
+              if (DataService.deleteSlot(slotId, activeMomId)) {
+                showToast('החלון נמחק מהלוח.');
+                render();
+              }
+            }
+          });
         },
         onGoAddSlot: () => {
           ui.prefillSlot = null;
+          ui.currentScreen = 'add';
+          render();
+        },
+        onAddSlotForDay: (dayIndex) => {
+          ui.prefillSlot = { dayIndex };
           ui.currentScreen = 'add';
           render();
         }
@@ -709,6 +786,23 @@ const App = (() => {
           render();
         },
         onEnablePush: () => handleEnablePush(activeMomId),
+        onTestPush: (btnEl) => handleSendTestPush(activeMomId, btnEl),
+        onDeleteMom: (momId) => {
+          const targetMom = state.moms.find((m) => m.id === momId);
+          if (!targetMom) return;
+          openConfirmModal({
+            title: `למחוק את הכרטיס של ${targetMom.name}?`,
+            message: `הכרטיס של ${targetMom.name} וכל החלונות שלה יימחקו מהלוח. אם נכנסת בטעות בשם של אמא אחרת, לחצי ביטול.`,
+            confirmLabel: 'כן, למחוק כרטיס',
+            onConfirm: () => {
+              if (DataService.deleteMomProfile(momId)) {
+                showToast(`הכרטיס של ${targetMom.name} נמחק.`);
+                ui.creatingNewMom = false;
+                render();
+              }
+            }
+          });
+        },
         onShowToast: showToast
       });
     }
@@ -761,6 +855,23 @@ const App = (() => {
     if (celOverlay) {
       celOverlay.addEventListener('click', (e) => {
         if (e.target === celOverlay) celOverlay.classList.add('hidden');
+      });
+    }
+
+    const confirmOverlay = document.getElementById('confirm-modal');
+    const confirmCancel = document.getElementById('confirm-modal-cancel');
+    const confirmOk = document.getElementById('confirm-modal-ok');
+    if (confirmCancel) confirmCancel.addEventListener('click', closeConfirmModal);
+    if (confirmOk) {
+      confirmOk.addEventListener('click', () => {
+        const cb = confirmCallback;
+        closeConfirmModal();
+        if (typeof cb === 'function') cb();
+      });
+    }
+    if (confirmOverlay) {
+      confirmOverlay.addEventListener('click', (e) => {
+        if (e.target === confirmOverlay) closeConfirmModal();
       });
     }
 

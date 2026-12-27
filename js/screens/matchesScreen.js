@@ -102,7 +102,7 @@ const MatchesScreen = {
                 data-wa-mom="${safe(m.id)}"
                 class="w-full py-2.5 px-3.5 rounded-xl bg-[#25D366] text-white font-extrabold text-sm shadow-sm hover:opacity-95 active:scale-[0.99] transition flex items-center justify-center gap-2"
               >
-                <span>💬 וואטסאפ עם ${safe(m.name)}</span>
+                <span>${otherMoms.length === 1 ? '💬 דברי איתה בוואטסאפ' : `💬 דברי עם ${safe(m.name)} בוואטסאפ`}</span>
                 ${
                   phone
                     ? `<span class="font-num text-xs bg-white/20 px-2 py-0.5 rounded-lg" dir="ltr">${safe(phone)}</span>`

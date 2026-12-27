@@ -63,8 +63,8 @@ const AppConfig = {
     },
     social: {
       id: 'social',
-      label: 'מפגש חברתי / קפה',
-      shortLabel: 'מפגש / קפה',
+      label: 'מפגש־קפה',
+      shortLabel: 'מפגש־קפה',
       badgeClass: 'badge-social',
       quickReplyLabel: 'מצטרפת לקפה ☕',
       quickReplyType: 'social',

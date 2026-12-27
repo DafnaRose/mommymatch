@@ -1,6 +1,5 @@
 /**
  * cupidScreen.js — מסך הכרטיסיות המהיר (הצעות מאץ׳ + חלונות פתוחים בלוח)
- * שומר על פרטיות מלאה: מספר טלפון לא מוצג בכרטיסיות של חלונות פתוחים מהלוח.
  */
 
 const CupidScreen = {
@@ -21,44 +20,77 @@ const CupidScreen = {
     const safe = AppUtils.escapeHtml;
     const weekKey = AppUtils.getWeekKey(weekOffset);
     const momsById = Object.fromEntries(state.moms.map((m) => [m.id, m]));
+    const otherMomsCount = state.moms.filter((m) => m.id !== activeMomId).length;
+
+    // 0. מצב ריק ברור כשאין עדיין אימהות נוספות בקבוצה
+    if (otherMomsCount === 0) {
+      const html = `
+        <div class="soft-card p-6 text-center space-y-3 fade-in">
+          <div class="text-3xl">💌</div>
+          <h2 class="text-base font-extrabold text-[#2E2A27]">עוד אין אימהות נוספות, הזמיני חברה מהקבוצה</h2>
+          <p class="text-xs text-[#6B645C] leading-relaxed max-w-xs mx-auto">
+            שלחי את הקישור ל־<span class="font-num font-bold">mommymatch.pages.dev</span> בקבוצת הוואטסאפ שלכן — ברגע שאימהות נוספות יצרו כרטיס ויוסיפו חלונות, הן יופיעו כאן.
+          </p>
+        </div>
+      `;
+      return { html, bind() {} };
+    }
 
     // 1. הצעות מאץ׳ שמחכות לאישור שלי
-    const pendingMatches = matches
+    const allPendingForMe = matches
       .map((m) => MatchingEngine.forMom(m, activeMomId))
-      .filter((m) => m && m.status !== 'confirmed' && !m.iApproved && !m.iSkipped)
+      .filter((m) => m && m.status !== 'confirmed' && !m.iApproved);
+
+    const pendingMatches = allPendingForMe
+      .filter((m) => !m.iSkipped)
       .map((m) => ({ kind: 'match', data: m }));
 
     // 2. חלונות פתוחים של אימהות אחרות בשבוע הנוכחי
-    const openSlots = state.slots
+    const allOpenOtherSlots = state.slots
       .filter(
         (s) =>
           s.weekKey === weekKey &&
           s.momId !== activeMomId &&
           AppConfig.SLOT_TYPES[s.type] &&
-          !closedSlotIds.has(s.id) &&
-          !skippedBoardSlotIds.has(s.id)
+          !closedSlotIds.has(s.id)
       )
       .sort((a, b) => {
         if (a.dayIndex !== b.dayIndex) return a.dayIndex - b.dayIndex;
         return AppUtils.timeToMinutes(a.startTime) - AppUtils.timeToMinutes(b.startTime);
-      })
+      });
+
+    const openSlots = allOpenOtherSlots
+      .filter((s) => !skippedBoardSlotIds.has(s.id))
       .map((s) => ({ kind: 'slot', data: s }));
 
     const queue = [...pendingMatches, ...openSlots];
 
     if (queue.length === 0) {
-      const html = `
+      const hasSkippedItems =
+        allPendingForMe.some((m) => m.iSkipped) ||
+        allOpenOtherSlots.some((s) => skippedBoardSlotIds.has(s.id));
+
+      const html = hasSkippedItems
+        ? `
         <div class="soft-card p-6 text-center space-y-3 fade-in">
           <div class="text-3xl">🌿</div>
-          <h2 class="text-base font-extrabold text-[#2E2A27]">עברת על כל הכרטיסיות לשבוע הזה!</h2>
+          <h2 class="text-base font-extrabold text-[#2E2A27]">עברת על כל הכרטיסיות לשבוע הזה</h2>
           <p class="text-xs text-[#6B645C]">
             כשיצטרפו חלונות חדשים או הצעות מאץ׳ חדשות הם יופיעו כאן מיד.
           </p>
           <button type="button" id="btn-reset-skips" class="px-4 py-2 rounded-xl bg-[#F4ECE4] text-xs font-bold text-[#5C534B] hover:bg-[#EADFD4]">
             הצגה מחדש של כרטיסיות שדילגתי
           </button>
-        </div>
-      `;
+        </div>`
+        : `
+        <div class="soft-card p-6 text-center space-y-3 fade-in">
+          <div class="text-3xl">🗓️</div>
+          <h2 class="text-base font-extrabold text-[#2E2A27]">אין כרגע חלונות פתוחים של אימהות אחרות השבוע</h2>
+          <p class="text-xs text-[#6B645C] leading-relaxed max-w-xs mx-auto">
+            הוסיפי חלון בלוח או בדקי שוב כשאמא אחרת תוסיף חלון חדש.
+          </p>
+        </div>`;
+
       return {
         html,
         bind(container) {

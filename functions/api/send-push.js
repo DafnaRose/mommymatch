@@ -239,9 +239,18 @@ export async function onRequestPost({ request, env }) {
     url: body.url || '/?screen=matches'
   };
 
+  const directSub =
+    body.directSubscription &&
+    body.directSubscription.endpoint &&
+    body.directSubscription.keys &&
+    body.directSubscription.keys.p256dh &&
+    body.directSubscription.keys.auth
+      ? body.directSubscription
+      : null;
+
   const results = [];
   for (const momId of recipientMomIds) {
-    const sub = allSubs[momId];
+    const sub = allSubs[momId] || (recipientMomIds.length === 1 ? directSub : null);
     if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) {
       continue;
     }
