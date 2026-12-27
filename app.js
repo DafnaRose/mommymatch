@@ -281,7 +281,7 @@ const App = (() => {
           <img src="assets/icon-192.png" alt="mommymatch" class="w-16 h-16 mx-auto rounded-2xl shadow-sm object-cover" />
           <h1 class="font-num text-2xl font-extrabold text-[#2E2A27] tracking-tight">mommymatch</h1>
           <p class="text-xs text-[#6B645C] leading-relaxed max-w-xs mx-auto">
-            לוח שבועי משותף לאימהות בחופשת לידה — צריכה עזרה, יכולה לעזור או לעבוד יחד. בלי קרדיטים ובלי חוקים מסובכים.
+            לוח שבועי משותף לאימהות בחופשת לידה — צריכה עזרה, יכולה לעזור, לעבוד יחד או להיפגש לקפה.
           </p>
         </div>
 

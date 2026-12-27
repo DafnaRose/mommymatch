@@ -239,6 +239,9 @@ const SoundService = (() => {
 
   return {
     PRESETS,
+    getOptions: () => PRESETS,
+    getSelectedId: getPreference,
+    setSelectedId: setPreference,
     getPreference,
     setPreference,
     playMatchSound,

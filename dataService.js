@@ -57,7 +57,7 @@ const DataService = (() => {
         raw.pushSubscriptions && typeof raw.pushSubscriptions === 'object'
           ? raw.pushSubscriptions
           : {},
-      lastUpdatedAt: raw.lastUpdatedAt || Date.now()
+      lastUpdatedAt: raw.lastUpdatedAt || 0
     };
   }
 
