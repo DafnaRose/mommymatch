@@ -57,7 +57,7 @@ const DataService = (() => {
         raw.pushSubscriptions && typeof raw.pushSubscriptions === 'object'
           ? raw.pushSubscriptions
           : {},
-      lastUpdatedAt: raw.lastUpdatedAt || Date.now()
+      lastUpdatedAt: raw.lastUpdatedAt || 0
     };
   }
 
@@ -325,6 +325,29 @@ const DataService = (() => {
           dec.skippedBy = dec.skippedBy.filter((id) => id !== momId);
         }
       });
+      saveState(state);
+    },
+
+    joinMatch(matchId, momId) {
+      if (!matchId || !momId) return null;
+      const state = loadState();
+      const current = state.matchDecisions[matchId] || { approvals: [], skippedBy: [], joinedMomIds: [] };
+      current.joinedMomIds = Array.isArray(current.joinedMomIds) ? current.joinedMomIds : [];
+      if (!current.joinedMomIds.includes(momId)) {
+        current.joinedMomIds.push(momId);
+      }
+      state.matchDecisions[matchId] = current;
+      saveState(state);
+      return current;
+    },
+
+    leaveMatch(matchId, momId) {
+      if (!matchId || !momId) return;
+      const state = loadState();
+      const current = state.matchDecisions[matchId];
+      if (!current || !Array.isArray(current.joinedMomIds)) return;
+      current.joinedMomIds = current.joinedMomIds.filter((id) => id !== momId);
+      state.matchDecisions[matchId] = current;
       saveState(state);
     },
 

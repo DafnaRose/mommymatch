@@ -1,8 +1,8 @@
 /**
  * matchesScreen.js — מסך המאץ׳ים
  *
- * המקום היחיד שבו מספר הטלפון של האמא השנייה מוצג (לשני הצדדים של המאץ׳ בלבד),
- * עם כפתור בולט "דברי איתה בוואטסאפ" + הודעה מוכנה מראש + הוספה ליומן.
+ * - מציג לכל משתתפת במאץ׳ כפתור וואטסאפ ישיר מהמספר (wa.me/972...) עבור כל אמא במאץ׳.
+ * - תומך בהצטרפות חופשית למאץ׳ים קיימים של אימהות אחרות בשבוע הנוכחי.
  */
 
 const MatchesScreen = {
@@ -13,6 +13,8 @@ const MatchesScreen = {
     matches,
     onApprove,
     onWithdraw,
+    onJoinMatch,
+    onLeaveMatch,
     onOpenMomCard,
     onGoBoard
   }) {
@@ -26,40 +28,91 @@ const MatchesScreen = {
     const confirmed = myMatches.filter((m) => m.status === 'confirmed');
     const pending = myMatches.filter((m) => m.status !== 'confirmed');
 
-    const buildWhatsAppMessage = (item, otherMom) => {
+    // מאץ׳ים סגורים של אימהות אחרות בשבוע הזה שניתן להצטרף אליהם בחופשיות
+    const openToJoinMatches = matches.filter(
+      (m) => m.status === 'confirmed' && !(m.participantMomIds || []).includes(activeMomId)
+    );
+
+    const buildWhatsAppMessage = (item, targetMom) => {
       const dayFull = (AppConfig.DAYS[item.dayIndex] || {}).full || '';
-      return `היי ${otherMom.name}, ראיתי שיש לנו מאץ׳ ב־mommymatch ב${dayFull} ${item.overlap.startTime}–${item.overlap.endTime}, מתאים לך?`;
+      return `היי ${targetMom.name}, ראיתי שיש לנו מאץ׳ ב־mommymatch ב${dayFull} ${item.overlap.startTime}–${item.overlap.endTime}, מתאים לך?`;
     };
 
     const renderMatchCard = (item) => {
-      const otherMom = momsById[item.otherMomId];
-      if (!otherMom) return '';
+      const otherIds = Array.isArray(item.otherMomIds) && item.otherMomIds.length > 0
+        ? item.otherMomIds
+        : [item.otherMomId];
+      const otherMoms = otherIds.map((id) => momsById[id]).filter(Boolean);
+      if (otherMoms.length === 0) return '';
+
+      const primaryMom = otherMoms[0];
       const dayObj = AppConfig.DAYS[item.dayIndex] || { full: '' };
       const dateStr = AppUtils.formatDayDate(weekOffset, item.dayIndex);
       const isConfirmed = item.status === 'confirmed';
-      const babyAge = AppUtils.formatBabyAge(otherMom.babyBirthDate);
-      const otherPhone = (otherMom.phone || '').trim();
+      const totalParticipants = (item.participantMomIds || []).length;
 
       let statusBanner = '';
       if (isConfirmed) {
-        statusBanner = `<span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">🎉 מאץ׳ סגור!</span>`;
+        statusBanner = `<span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">🎉 מאץ׳ סגור!${totalParticipants > 2 ? ` (${totalParticipants} אימהות)` : ''}</span>`;
       } else if (item.iApproved) {
-        statusBanner = `<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">⏳ ממתין לאישור של ${safe(otherMom.name)}</span>`;
+        statusBanner = `<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">⏳ ממתין לאישור של ${safe(primaryMom.name)}</span>`;
       } else if (item.otherApproved) {
-        statusBanner = `<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#FFE8DC] text-[#A34B2D]">✨ ${safe(otherMom.name)} כבר אישרה!</span>`;
+        statusBanner = `<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#FFE8DC] text-[#A34B2D]">✨ ${safe(primaryMom.name)} כבר אישרה!</span>`;
       } else {
         statusBanner = `<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#EFE7DF] text-[#5C534B]">הצעת מאץ׳</span>`;
       }
 
+      const otherNamesStr = otherMoms.map((m) => m.name).join(' ו־');
       const calPayload = {
-        title: `mommymatch עם ${otherMom.name} (${item.roleSummary})`,
-        description: `מאץ׳ דרך mommymatch — ${item.roleSummary} עם ${otherMom.name} ו${otherMom.babyName}.`,
+        title: `mommymatch עם ${otherNamesStr} (${item.roleSummary})`,
+        description: `מאץ׳ דרך mommymatch — ${item.roleSummary} עם ${otherNamesStr}.`,
         weekKey: item.weekKey,
         dayIndex: item.dayIndex,
         startTime: item.overlap.startTime,
         endTime: item.overlap.endTime
       };
       const gcalUrl = AppUtils.getGoogleCalendarUrl(calPayload);
+
+      const participantsHtml = otherMoms
+        .map((m) => {
+          const babyAge = AppUtils.formatBabyAge(m.babyBirthDate);
+          const phone = (m.phone || '').trim();
+          return `
+            <div class="space-y-2 ${otherMoms.length > 1 ? 'pt-2 border-t border-[#EAE2DA] first:pt-0 first:border-t-0' : ''}">
+              <div class="flex items-center justify-between gap-2">
+                <button type="button" data-open-mom="${safe(m.id)}" class="flex items-center gap-2.5 text-right group">
+                  <div class="w-10 h-10 rounded-full bg-[#F5E6DC] text-[#A34B2D] font-extrabold text-sm flex items-center justify-center shrink-0">
+                    ${safe((m.name || '?').charAt(0))}
+                  </div>
+                  <div>
+                    <div class="text-sm font-extrabold text-[#2E2A27] group-hover:text-[#D97757]">
+                      ${safe(m.name)}
+                    </div>
+                    <div class="text-xs text-[#6B645C]">
+                      ${safe(m.babyName)} (${babyAge})
+                    </div>
+                  </div>
+                </button>
+              </div>
+
+              <!-- כפתור וואטסאפ ישיר מהמספר -->
+              <button
+                type="button"
+                data-wa-match="${safe(item.id)}"
+                data-wa-mom="${safe(m.id)}"
+                class="w-full py-2.5 px-3.5 rounded-xl bg-[#25D366] text-white font-extrabold text-sm shadow-sm hover:opacity-95 active:scale-[0.99] transition flex items-center justify-center gap-2"
+              >
+                <span>💬 וואטסאפ עם ${safe(m.name)}</span>
+                ${
+                  phone
+                    ? `<span class="font-num text-xs bg-white/20 px-2 py-0.5 rounded-lg" dir="ltr">${safe(phone)}</span>`
+                    : ''
+                }
+              </button>
+            </div>
+          `;
+        })
+        .join('');
 
       return `
         <div class="soft-card p-4 space-y-3 ${
@@ -72,20 +125,12 @@ const MatchesScreen = {
             </span>
           </div>
 
-          <div class="flex items-center justify-between gap-2">
-            <button type="button" data-open-mom="${safe(otherMom.id)}" class="flex items-center gap-2.5 text-right group">
-              <div class="w-10 h-10 rounded-full bg-[#F5E6DC] text-[#A34B2D] font-extrabold text-sm flex items-center justify-center shrink-0">
-                ${safe((otherMom.name || '?').charAt(0))}
-              </div>
-              <div>
-                <div class="text-sm font-extrabold text-[#2E2A27] group-hover:text-[#D97757]">
-                  ${safe(otherMom.name)}
-                </div>
-                <div class="text-xs text-[#6B645C]">
-                  ${safe(item.roleSummary)} · ${safe(otherMom.babyName)} (${babyAge})
-                </div>
-              </div>
-            </button>
+          <div class="text-xs font-semibold text-[#6B645C]">
+            ${safe(item.roleSummary)}
+          </div>
+
+          <div class="space-y-2.5">
+            ${participantsHtml}
           </div>
 
           <!-- כפתור אישור דו-צדדי -->
@@ -108,19 +153,15 @@ const MatchesScreen = {
               : ''
           }
 
-          <!-- כפתור וואטסאפ בולט + מספר טלפון (נחשף רק כאן במסך המאץ׳) -->
-          <button
-            type="button"
-            data-wa-match="${safe(item.id)}"
-            class="w-full py-2.5 px-3.5 rounded-xl bg-[#25D366] text-white font-extrabold text-sm shadow-sm hover:opacity-95 active:scale-[0.99] transition flex items-center justify-center gap-2"
-          >
-            <span>💬 דברי איתה בוואטסאפ</span>
-            ${
-              otherPhone
-                ? `<span class="font-num text-xs bg-white/20 px-2 py-0.5 rounded-lg" dir="ltr">${safe(otherPhone)}</span>`
-                : ''
-            }
-          </button>
+          ${
+            item.isJoinedExtra
+              ? `<div class="flex justify-end">
+                  <button type="button" data-leave-match="${safe(item.id)}" class="text-xs font-bold text-[#8A8076] hover:text-rose-700">
+                    ביטול הצטרפות למאץ׳
+                  </button>
+                </div>`
+              : ''
+          }
 
           <!-- הוספה ליומן (במאץ׳ים סגורים) -->
           ${
@@ -149,10 +190,58 @@ const MatchesScreen = {
       `;
     };
 
+    const renderOpenToJoinCard = (match) => {
+      const participants = (match.participantMomIds || [])
+        .map((id) => momsById[id])
+        .filter(Boolean);
+      if (participants.length === 0) return '';
+      const dayObj = AppConfig.DAYS[match.dayIndex] || { full: '' };
+      const dateStr = AppUtils.formatDayDate(weekOffset, match.dayIndex);
+      const kindLabel =
+        match.overlap.kind === 'social'
+          ? '☕ מפגש חברתי / קפה'
+          : match.overlap.kind === 'cowork'
+          ? '💻 עבודה משותפת'
+          : '💛 עזרה הדדית';
+
+      return `
+        <div class="soft-card p-4 space-y-3 border-[#E5DDD5] bg-white">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#F5EAE2] text-[#9A553B]">
+              ${kindLabel} · ${participants.length} אימהות
+            </span>
+            <span class="font-num text-xs font-bold text-[#6B645C]" dir="ltr">
+              ${dayObj.full} (${dateStr}) · ${safe(match.overlap.startTime)}–${safe(match.overlap.endTime)}
+            </span>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            ${participants
+              .map(
+                (m) => `
+              <button type="button" data-open-mom="${safe(m.id)}" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF6F2] border border-[#EAE2DA] text-xs font-bold text-[#2E2A27] hover:border-[#D97757]">
+                <span>${safe(m.name)}</span>
+                <span class="text-[#7A7168] font-normal">(${safe(m.babyName)})</span>
+              </button>`
+              )
+              .join('')}
+          </div>
+
+          <button
+            type="button"
+            data-join-match="${safe(match.id)}"
+            class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-sm shadow-sm hover:opacity-95 active:scale-[0.99] transition"
+          >
+            + הצטרפי למאץ׳
+          </button>
+        </div>
+      `;
+    };
+
     const html = `
       <div class="space-y-5 fade-in pb-4">
         ${
-          myMatches.length === 0
+          myMatches.length === 0 && openToJoinMatches.length === 0
             ? `
           <div class="soft-card p-6 text-center space-y-3">
             <div class="text-3xl">✨</div>
@@ -188,6 +277,18 @@ const MatchesScreen = {
             </section>`
               : ''
           }
+
+          ${
+            openToJoinMatches.length > 0
+              ? `
+            <section class="space-y-2.5">
+              <h2 class="text-sm font-extrabold text-[#9A553B] px-1">
+                מאץ׳ים פתוחים להצטרפות השבוע (<span class="font-num">${openToJoinMatches.length}</span>)
+              </h2>
+              ${openToJoinMatches.map(renderOpenToJoinCard).join('')}
+            </section>`
+              : ''
+          }
         `
         }
       </div>
@@ -204,6 +305,18 @@ const MatchesScreen = {
           btn.addEventListener('click', () => onWithdraw(btn.dataset.withdrawMatch));
         });
 
+        container.querySelectorAll('[data-join-match]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (onJoinMatch) onJoinMatch(btn.dataset.joinMatch);
+          });
+        });
+
+        container.querySelectorAll('[data-leave-match]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (onLeaveMatch) onLeaveMatch(btn.dataset.leaveMatch);
+          });
+        });
+
         container.querySelectorAll('[data-open-mom]').forEach((btn) => {
           btn.addEventListener('click', () => onOpenMomCard(btn.dataset.openMom));
         });
@@ -212,9 +325,10 @@ const MatchesScreen = {
           btn.addEventListener('click', () => {
             const item = myMatches.find((m) => m.id === btn.dataset.waMatch);
             if (!item) return;
-            const otherMom = momsById[item.otherMomId];
-            if (!otherMom) return;
-            AppUtils.openWhatsAppShare(buildWhatsAppMessage(item, otherMom), otherMom.phone);
+            const targetMomId = btn.dataset.waMom || item.otherMomId;
+            const targetMom = momsById[targetMomId];
+            if (!targetMom) return;
+            AppUtils.openWhatsAppShare(buildWhatsAppMessage(item, targetMom), targetMom.phone);
           });
         });
 
@@ -222,11 +336,16 @@ const MatchesScreen = {
           btn.addEventListener('click', () => {
             const item = myMatches.find((m) => m.id === btn.dataset.icsMatch);
             if (!item) return;
-            const otherMom = momsById[item.otherMomId];
-            if (!otherMom) return;
+            const otherIds = Array.isArray(item.otherMomIds) && item.otherMomIds.length > 0
+              ? item.otherMomIds
+              : [item.otherMomId];
+            const otherNames = otherIds
+              .map((id) => (momsById[id] ? momsById[id].name : ''))
+              .filter(Boolean)
+              .join(' ו־');
             AppUtils.downloadCalendarIcs({
-              title: `mommymatch עם ${otherMom.name} (${item.roleSummary})`,
-              description: `מאץ׳ דרך mommymatch — ${item.roleSummary} עם ${otherMom.name} ו${otherMom.babyName}.`,
+              title: `mommymatch עם ${otherNames} (${item.roleSummary})`,
+              description: `מאץ׳ דרך mommymatch — ${item.roleSummary} עם ${otherNames}.`,
               weekKey: item.weekKey,
               dayIndex: item.dayIndex,
               startTime: item.overlap.startTime,

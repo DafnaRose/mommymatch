@@ -281,7 +281,7 @@ const App = (() => {
           <img src="assets/icon-192.png" alt="mommymatch" class="w-16 h-16 mx-auto rounded-2xl shadow-sm object-cover" />
           <h1 class="font-num text-2xl font-extrabold text-[#2E2A27] tracking-tight">mommymatch</h1>
           <p class="text-xs text-[#6B645C] leading-relaxed max-w-xs mx-auto">
-            לוח שבועי משותף לאימהות בחופשת לידה — צריכה עזרה, יכולה לעזור או לעבוד יחד. בלי קרדיטים ובלי חוקים מסובכים.
+            לוח שבועי משותף לאימהות בחופשת לידה — צריכה עזרה, יכולה לעזור, לעבוד יחד או להיפגש לקפה.
           </p>
         </div>
 
@@ -428,6 +428,39 @@ const App = (() => {
   /**
    * אישור מאץ׳ + שליחת פוש לשתי האימהות + חגיגה אם שתיכן אישרתן
    */
+  function handleJoinMatch(activeMomId, matchId) {
+    DataService.joinMatch(matchId, activeMomId);
+    const state = DataService.getState();
+    const { matches } = getWeekEvaluation(state, ui.weekOffset);
+    const match = matches.find((m) => m.id === matchId);
+    const activeMom = state.moms.find((m) => m.id === activeMomId);
+
+    if (match && activeMom) {
+      const dayFull = (AppConfig.DAYS[match.dayIndex] || {}).full || '';
+      const otherIds = (match.participantMomIds || []).filter((id) => id !== activeMomId);
+      if (otherIds.length > 0) {
+        PushService.notifyMatchEvent({
+          recipientMomIds: otherIds,
+          title: 'mommymatch · אמא נוספת הצטרפה! 🎉',
+          body: `${activeMom.name} הצטרפה למאץ׳ שלכן ב${dayFull} ${match.overlap.startTime}–${match.overlap.endTime}`
+        });
+      }
+    }
+
+    if (typeof SoundService !== 'undefined') {
+      SoundService.playMatchSound();
+    }
+    showToast('הצטרפת למאץ׳! עכשיו אפשר לדבר בוואטסאפ 💬');
+    ui.currentScreen = 'matches';
+    render();
+  }
+
+  function handleLeaveMatch(activeMomId, matchId) {
+    DataService.leaveMatch(matchId, activeMomId);
+    showToast('ההצטרפות למאץ׳ בוטלה.');
+    render();
+  }
+
   function handleApproveMatch(activeMomId, matchId) {
     DataService.approveMatch(matchId, activeMomId);
     const state = DataService.getState();
@@ -554,6 +587,9 @@ const App = (() => {
         weekOffset: ui.weekOffset,
         filterType: ui.filterType,
         closedSlotIds,
+        matches,
+        onJoinMatch: (matchId) => handleJoinMatch(activeMomId, matchId),
+        onLeaveMatch: (matchId) => handleLeaveMatch(activeMomId, matchId),
         onChangeWeek: (newOffset) => {
           ui.weekOffset = newOffset;
           render();
@@ -611,6 +647,8 @@ const App = (() => {
           showToast('האישור בוטל.');
           render();
         },
+        onJoinMatch: (matchId) => handleJoinMatch(activeMomId, matchId),
+        onLeaveMatch: (matchId) => handleLeaveMatch(activeMomId, matchId),
         onOpenMomCard: openMomModal,
         onGoBoard: () => {
           ui.currentScreen = 'board';

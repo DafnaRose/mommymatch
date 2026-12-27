@@ -56,10 +56,14 @@ const MatchingEngine = {
         if (!overlap) continue;
 
         const matchId = this.getMatchId(slotA.id, slotB.id);
-        const decision = matchDecisions[matchId] || { approvals: [], skippedBy: [] };
+        const decision = matchDecisions[matchId] || { approvals: [], skippedBy: [], joinedMomIds: [] };
         const approvals = decision.approvals || [];
+        const joinedMomIds = Array.isArray(decision.joinedMomIds) ? decision.joinedMomIds : [];
         const isConfirmed =
           approvals.includes(slotA.momId) && approvals.includes(slotB.momId);
+        const participantMomIds = Array.from(
+          new Set([slotA.momId, slotB.momId, ...(isConfirmed ? joinedMomIds : [])])
+        );
 
         rawPairs.push({
           id: matchId,
@@ -70,7 +74,8 @@ const MatchingEngine = {
           overlap,
           approvals,
           skippedBy: decision.skippedBy || [],
-          participantMomIds: [slotA.momId, slotB.momId],
+          joinedMomIds: isConfirmed ? joinedMomIds : [],
+          participantMomIds,
           status: isConfirmed ? 'confirmed' : 'pending'
         });
       }
@@ -106,7 +111,32 @@ const MatchingEngine = {
   forMom(match, currentMomId) {
     const isA = match.slotA.momId === currentMomId;
     const isB = match.slotB.momId === currentMomId;
-    if (!isA && !isB) return null;
+    const isJoinedExtra =
+      !isA && !isB && Array.isArray(match.joinedMomIds) && match.joinedMomIds.includes(currentMomId);
+    if (!isA && !isB && !isJoinedExtra) return null;
+
+    const otherMomIds = (match.participantMomIds || []).filter((id) => id !== currentMomId);
+
+    if (isJoinedExtra) {
+      let roleSummary = 'עבודה משותפת';
+      if (match.overlap.kind === 'social') {
+        roleSummary = 'מפגש חברתי / קפה ☕';
+      } else if (match.overlap.kind === 'help') {
+        roleSummary = 'עזרה הדדית';
+      }
+      return {
+        ...match,
+        mySlot: null,
+        otherSlot: match.slotA,
+        otherMomId: match.slotA.momId,
+        otherMomIds,
+        iApproved: true,
+        otherApproved: true,
+        iSkipped: false,
+        isJoinedExtra: true,
+        roleSummary: `${roleSummary} · הצטרפת למאץ׳`
+      };
+    }
 
     const mySlot = isA ? match.slotA : match.slotB;
     const otherSlot = isA ? match.slotB : match.slotA;
@@ -128,9 +158,11 @@ const MatchingEngine = {
       mySlot,
       otherSlot,
       otherMomId: otherSlot.momId,
+      otherMomIds,
       iApproved,
       otherApproved,
       iSkipped,
+      isJoinedExtra: false,
       roleSummary
     };
   }

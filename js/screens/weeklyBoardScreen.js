@@ -15,10 +15,13 @@ const WeeklyBoardScreen = {
     weekOffset,
     filterType,
     closedSlotIds,
+    matches = [],
     onChangeWeek,
     onChangeFilter,
     onOpenMomCard,
     onQuickReply,
+    onJoinMatch,
+    onLeaveMatch,
     onDeleteSlot,
     onGoAddSlot
   }) {
@@ -63,16 +66,36 @@ const WeeklyBoardScreen = {
       .map(Number)
       .sort((a, b) => a - b);
 
+    const confirmedMatchBySlotId = {};
+    (matches || [])
+      .filter((m) => m.status === 'confirmed')
+      .forEach((m) => {
+        confirmedMatchBySlotId[m.slotA.id] = m;
+        confirmedMatchBySlotId[m.slotB.id] = m;
+      });
+
     const renderSlotCard = (slot) => {
       const mom = momsById[slot.momId];
       if (!mom) return '';
       const meta = AppConfig.SLOT_TYPES[slot.type];
       const isMine = slot.momId === activeMomId;
       const isClosed = closedSlotIds.has(slot.id);
+      const confirmedMatch = confirmedMatchBySlotId[slot.id] || null;
+      const participantsCount = confirmedMatch ? (confirmedMatch.participantMomIds || []).length : 0;
+      const canJoin = Boolean(
+        confirmedMatch &&
+        !isMine &&
+        !(confirmedMatch.participantMomIds || []).includes(activeMomId)
+      );
+      const iJoinedThis = Boolean(
+        confirmedMatch &&
+        Array.isArray(confirmedMatch.joinedMomIds) &&
+        confirmedMatch.joinedMomIds.includes(activeMomId)
+      );
       const babyAge = AppUtils.formatBabyAge(mom.babyBirthDate);
 
       return `
-        <div class="soft-card p-3.5 ${isClosed ? 'opacity-75 bg-[#F8F5F1]' : ''} ${
+        <div class="soft-card p-3.5 ${isClosed ? 'bg-[#F8FCF9] border-[#CBE5D4]' : ''} ${
           isMine ? 'border-[#E6C5B4]' : ''
         }">
           <div class="flex items-start justify-between gap-2">
@@ -82,7 +105,12 @@ const WeeklyBoardScreen = {
               </span>
               ${
                 isClosed
-                  ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✓ סגור במאץ׳</span>`
+                  ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✓ במאץ׳${participantsCount > 2 ? ` (${participantsCount} אימהות)` : ''}</span>`
+                  : ''
+              }
+              ${
+                iJoinedThis
+                  ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#FFE8DC] text-[#A34B2D]">הצטרפת ✓</span>`
                   : ''
               }
               ${
@@ -132,6 +160,22 @@ const WeeklyBoardScreen = {
                       class="text-xs font-bold px-3 py-1.5 rounded-xl bg-[#D97757] text-white shadow-sm hover:opacity-95 active:scale-[0.98] transition"
                     >
                       ${safe(meta.quickReplyLabel)}
+                    </button>`
+                  : canJoin
+                  ? `<button
+                      type="button"
+                      data-join-match="${safe(confirmedMatch.id)}"
+                      class="text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-600 text-white shadow-sm hover:opacity-95 active:scale-[0.98] transition"
+                    >
+                      + הצטרפי למאץ׳
+                    </button>`
+                  : iJoinedThis
+                  ? `<button
+                      type="button"
+                      data-leave-match="${safe(confirmedMatch.id)}"
+                      class="text-xs font-semibold px-2.5 py-1.5 rounded-xl text-[#6B645C] bg-[#EFE7DF] hover:bg-rose-50 hover:text-rose-700 transition"
+                    >
+                      עזבי מאץ׳
                     </button>`
                   : ''
               }
@@ -247,6 +291,18 @@ const WeeklyBoardScreen = {
 
         container.querySelectorAll('[data-delete-slot]').forEach((btn) => {
           btn.addEventListener('click', () => onDeleteSlot(btn.dataset.deleteSlot));
+        });
+
+        container.querySelectorAll('[data-join-match]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (onJoinMatch) onJoinMatch(btn.dataset.joinMatch);
+          });
+        });
+
+        container.querySelectorAll('[data-leave-match]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (onLeaveMatch) onLeaveMatch(btn.dataset.leaveMatch);
+          });
         });
 
         const emptyAdd = container.querySelector('#btn-empty-add-slot');
