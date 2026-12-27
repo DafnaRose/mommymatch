@@ -5,6 +5,7 @@
  * - שורת מסננים מסודרת בגריד נקי שלא נחתכת ולא נשברת במובייל.
  * - מצב ריק ברור כשהמסנן מסתיר חלונות קיימים, עם כפתור "הציגי הכול".
  * - כל ימי השבוע מוצגים בלוח, כולל ימים ריקים.
+ * - מאץ׳ סגור מוצג ככרטיס מאוחד אחד (ללא כפילות של שני החלונות שנסגרו בו).
  */
 
 const WeeklyBoardScreen = {
@@ -72,45 +73,132 @@ const WeeklyBoardScreen = {
         confirmedMatchBySlotId[m.slotB.id] = m;
       });
 
+    const renderConfirmedMatchCard = (confirmedMatch) => {
+      const participants = (confirmedMatch.participantMomIds || [])
+        .map((id) => momsById[id])
+        .filter(Boolean);
+      if (participants.length === 0) return '';
+
+      const mySlotInMatch =
+        confirmedMatch.slotA.momId === activeMomId
+          ? confirmedMatch.slotA
+          : confirmedMatch.slotB.momId === activeMomId
+          ? confirmedMatch.slotB
+          : null;
+
+      const isParticipant = (confirmedMatch.participantMomIds || []).includes(activeMomId);
+      const iJoinedThis = Boolean(
+        Array.isArray(confirmedMatch.joinedMomIds) &&
+          confirmedMatch.joinedMomIds.includes(activeMomId)
+      );
+      const canJoin = !isParticipant;
+
+      let badgeEmoji = '💻';
+      let badgeLabel = 'לעבוד יחד';
+      let badgeClass = 'badge-cowork';
+      if (confirmedMatch.overlap.kind === 'social') {
+        badgeEmoji = '☕';
+        badgeLabel = 'מפגש־קפה';
+        badgeClass = 'badge-social';
+      } else if (confirmedMatch.overlap.kind === 'help') {
+        badgeEmoji = '💛';
+        badgeLabel = 'עזרה הדדית';
+        badgeClass = 'badge-need';
+      }
+
+      return `
+        <div class="soft-card p-3.5 bg-[#F8FCF9] border-[#CBE5D4] ${
+          isParticipant ? 'ring-1 ring-[#CBE5D4]' : ''
+        }">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="badge ${badgeClass}">
+                ${badgeEmoji} ${badgeLabel}
+              </span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                ✓ במאץ׳ (${participants.length} אימהות)
+              </span>
+              ${
+                mySlotInMatch
+                  ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#F5EAE2] text-[#9A553B]">שלי</span>`
+                  : iJoinedThis
+                  ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#FFE8DC] text-[#A34B2D]">הצטרפת ✓</span>`
+                  : ''
+              }
+            </div>
+            <span class="font-num text-sm font-extrabold text-[#2E2A27] shrink-0" dir="ltr">
+              ${safe(confirmedMatch.overlap.startTime)}–${safe(confirmedMatch.overlap.endTime)}
+            </span>
+          </div>
+
+          <div class="mt-2.5 flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex flex-wrap gap-1.5 min-w-0">
+              ${participants
+                .map(
+                  (m) => `
+                <button
+                  type="button"
+                  data-open-mom="${safe(m.id)}"
+                  class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#DCE8E0] text-xs font-bold text-[#2E2A27] hover:border-[#D97757] transition"
+                >
+                  <span class="w-5 h-5 rounded-full bg-[#F5E6DC] text-[#A34B2D] font-extrabold text-[10px] flex items-center justify-center shrink-0">
+                    ${safe((m.name || '?').charAt(0))}
+                  </span>
+                  <span>${safe(m.name)}</span>
+                  <span class="text-[11px] text-[#7A7168] font-normal">(${safe(m.babyName)})</span>
+                </button>`
+                )
+                .join('')}
+            </div>
+
+            <div class="shrink-0">
+              ${
+                mySlotInMatch
+                  ? `<button
+                      type="button"
+                      data-delete-slot="${safe(mySlotInMatch.id)}"
+                      class="text-xs font-semibold px-2.5 py-1.5 rounded-xl text-rose-700 bg-rose-50 hover:bg-rose-100 transition"
+                    >
+                      מחיקה
+                    </button>`
+                  : canJoin
+                  ? `<button
+                      type="button"
+                      data-join-match="${safe(confirmedMatch.id)}"
+                      class="text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-600 text-white shadow-sm hover:opacity-95 active:scale-[0.98] transition"
+                    >
+                      + הצטרפי למאץ׳
+                    </button>`
+                  : iJoinedThis
+                  ? `<button
+                      type="button"
+                      data-leave-match="${safe(confirmedMatch.id)}"
+                      class="text-xs font-semibold px-2.5 py-1.5 rounded-xl text-[#6B645C] bg-[#EFE7DF] hover:bg-rose-50 hover:text-rose-700 transition"
+                    >
+                      עזבי מאץ׳
+                    </button>`
+                  : ''
+              }
+            </div>
+          </div>
+        </div>
+      `;
+    };
+
     const renderSlotCard = (slot) => {
       const mom = momsById[slot.momId];
       if (!mom) return '';
       const meta = AppConfig.SLOT_TYPES[slot.type];
       const isMine = slot.momId === activeMomId;
-      const isClosed = closedSlotIds.has(slot.id);
-      const confirmedMatch = confirmedMatchBySlotId[slot.id] || null;
-      const participantsCount = confirmedMatch ? (confirmedMatch.participantMomIds || []).length : 0;
-      const canJoin = Boolean(
-        confirmedMatch &&
-        !isMine &&
-        !(confirmedMatch.participantMomIds || []).includes(activeMomId)
-      );
-      const iJoinedThis = Boolean(
-        confirmedMatch &&
-        Array.isArray(confirmedMatch.joinedMomIds) &&
-        confirmedMatch.joinedMomIds.includes(activeMomId)
-      );
       const babyAge = AppUtils.formatBabyAge(mom.babyBirthDate);
 
       return `
-        <div class="soft-card p-3.5 ${isClosed ? 'bg-[#F8FCF9] border-[#CBE5D4]' : ''} ${
-          isMine ? 'border-[#E6C5B4]' : ''
-        }">
+        <div class="soft-card p-3.5 ${isMine ? 'border-[#E6C5B4]' : ''}">
           <div class="flex items-start justify-between gap-2">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="badge ${meta.badgeClass}">
                 ${meta.emoji} ${meta.label}
               </span>
-              ${
-                isClosed
-                  ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✓ במאץ׳${participantsCount > 2 ? ` (${participantsCount} אימהות)` : ''}</span>`
-                  : ''
-              }
-              ${
-                iJoinedThis
-                  ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#FFE8DC] text-[#A34B2D]">הצטרפת ✓</span>`
-                  : ''
-              }
               ${
                 isMine
                   ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#F5EAE2] text-[#9A553B]">שלי</span>`
@@ -151,36 +239,34 @@ const WeeklyBoardScreen = {
                     >
                       מחיקה
                     </button>`
-                  : !isClosed
-                  ? `<button
+                  : `<button
                       type="button"
                       data-quick-reply="${safe(slot.id)}"
                       class="text-xs font-bold px-3 py-1.5 rounded-xl bg-[#D97757] text-white shadow-sm hover:opacity-95 active:scale-[0.98] transition"
                     >
                       ${safe(meta.quickReplyLabel)}
                     </button>`
-                  : canJoin
-                  ? `<button
-                      type="button"
-                      data-join-match="${safe(confirmedMatch.id)}"
-                      class="text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-600 text-white shadow-sm hover:opacity-95 active:scale-[0.98] transition"
-                    >
-                      + הצטרפי למאץ׳
-                    </button>`
-                  : iJoinedThis
-                  ? `<button
-                      type="button"
-                      data-leave-match="${safe(confirmedMatch.id)}"
-                      class="text-xs font-semibold px-2.5 py-1.5 rounded-xl text-[#6B645C] bg-[#EFE7DF] hover:bg-rose-50 hover:text-rose-700 transition"
-                    >
-                      עזבי מאץ׳
-                    </button>`
-                  : ''
               }
             </div>
           </div>
         </div>
       `;
+    };
+
+    const renderDayItems = (daySlots) => {
+      const renderedMatchIds = new Set();
+      const cards = [];
+      daySlots.forEach((slot) => {
+        const confirmedMatch = confirmedMatchBySlotId[slot.id];
+        if (confirmedMatch) {
+          if (renderedMatchIds.has(confirmedMatch.id)) return;
+          renderedMatchIds.add(confirmedMatch.id);
+          cards.push(renderConfirmedMatchCard(confirmedMatch));
+        } else {
+          cards.push(renderSlotCard(slot));
+        }
+      });
+      return cards.join('');
     };
 
     const renderAllDaysHtml = () =>
@@ -197,7 +283,7 @@ const WeeklyBoardScreen = {
             </div>
             ${
               daySlots.length > 0
-                ? `<div class="space-y-2.5">${daySlots.map(renderSlotCard).join('')}</div>`
+                ? `<div class="space-y-2.5">${renderDayItems(daySlots)}</div>`
                 : `<div class="rounded-2xl border border-dashed border-[#E5DDD5] bg-white/60 px-3.5 py-2.5 flex items-center justify-between gap-2">
                     <span class="text-xs text-[#8A8076]">אין חלונות ביום זה</span>
                     <button
