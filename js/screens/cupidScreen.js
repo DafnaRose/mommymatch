@@ -121,8 +121,8 @@ const CupidScreen = {
           </div>
 
           <div class="text-center py-2 space-y-1.5">
-            <div class="w-14 h-14 mx-auto rounded-full bg-[#F5E6DC] text-[#A34B2D] font-extrabold text-xl flex items-center justify-center">
-              ${safe((otherMom.name || '?').charAt(0))}
+            <div class="flex justify-center">
+              ${AppUtils.renderMomAvatar(otherMom, 'w-16 h-16 text-xl')}
             </div>
             <h3 class="text-lg font-extrabold text-[#2E2A27]">${safe(otherMom.name)}</h3>
             <p class="text-xs text-[#6B645C]">
@@ -170,8 +170,8 @@ const CupidScreen = {
           </div>
 
           <div class="text-center py-2 space-y-1.5">
-            <button type="button" id="btn-cupid-mom" class="w-14 h-14 mx-auto rounded-full bg-[#F5E6DC] text-[#A34B2D] font-extrabold text-xl flex items-center justify-center">
-              ${safe((mom.name || '?').charAt(0))}
+            <button type="button" id="btn-cupid-mom" class="mx-auto flex items-center justify-center">
+              ${AppUtils.renderMomAvatar(mom, 'w-16 h-16 text-xl')}
             </button>
             <h3 class="text-lg font-extrabold text-[#2E2A27]">${safe(mom.name)}</h3>
             <p class="text-xs text-[#6B645C]">

@@ -190,6 +190,54 @@ const AppUtils = {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 
+  /**
+   * דחיסת תמונה בצד הלקוח לריבוע קטן (JPEG Data URL) לשמירה מהירה ב-Firebase
+   */
+  compressImageToDataUrl(file, size = 180, quality = 0.78) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        reject(new Error('not_image'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('read_failed'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('img_failed'));
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          try {
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          } catch (e) {
+            reject(e);
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  },
+
+  /**
+   * תצוגת אווטאר אחידה: תמונת התינוק אם הועלתה, או אות ראשונה של שם האמא
+   */
+  renderMomAvatar(mom, sizeClasses = 'w-10 h-10 text-sm') {
+    const photo = mom && typeof mom.babyPhoto === 'string' ? mom.babyPhoto.trim() : '';
+    if (photo && photo.startsWith('data:image/')) {
+      const altText = this.escapeHtml((mom && (mom.babyName || mom.name)) || 'תינוק');
+      return `<img src="${photo}" alt="${altText}" class="${sizeClasses} rounded-full object-cover border border-[#E5DDD5] bg-[#F5E6DC] shrink-0" />`;
+    }
+    const initial = this.escapeHtml(((mom && mom.name) || '?').charAt(0));
+    return `<div class="${sizeClasses} rounded-full bg-[#F5E6DC] text-[#A34B2D] font-extrabold flex items-center justify-center shrink-0">${initial}</div>`;
+  },
+
   escapeHtml(str) {
     if (str === null || str === undefined) return '';
     return String(str)

@@ -81,9 +81,7 @@ const MatchesScreen = {
             <div class="space-y-2 ${otherMoms.length > 1 ? 'pt-2 border-t border-[#EAE2DA] first:pt-0 first:border-t-0' : ''}">
               <div class="flex items-center justify-between gap-2">
                 <button type="button" data-open-mom="${safe(m.id)}" class="flex items-center gap-2.5 text-right group">
-                  <div class="w-10 h-10 rounded-full bg-[#F5E6DC] text-[#A34B2D] font-extrabold text-sm flex items-center justify-center shrink-0">
-                    ${safe((m.name || '?').charAt(0))}
-                  </div>
+                  ${AppUtils.renderMomAvatar(m, 'w-11 h-11 text-sm')}
                   <div>
                     <div class="text-sm font-extrabold text-[#2E2A27] group-hover:text-[#D97757]">
                       ${safe(m.name)}
@@ -220,6 +218,7 @@ const MatchesScreen = {
               .map(
                 (m) => `
               <button type="button" data-open-mom="${safe(m.id)}" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF6F2] border border-[#EAE2DA] text-xs font-bold text-[#2E2A27] hover:border-[#D97757]">
+                ${AppUtils.renderMomAvatar(m, 'w-6 h-6 text-[10px]')}
                 <span>${safe(m.name)}</span>
                 <span class="text-[#7A7168] font-normal">(${safe(m.babyName)})</span>
               </button>`

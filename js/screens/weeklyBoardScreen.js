@@ -141,9 +141,7 @@ const WeeklyBoardScreen = {
                   data-open-mom="${safe(m.id)}"
                   class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#DCE8E0] text-xs font-bold text-[#2E2A27] hover:border-[#D97757] transition"
                 >
-                  <span class="w-5 h-5 rounded-full bg-[#F5E6DC] text-[#A34B2D] font-extrabold text-[10px] flex items-center justify-center shrink-0">
-                    ${safe((m.name || '?').charAt(0))}
-                  </span>
+                  ${AppUtils.renderMomAvatar(m, 'w-6 h-6 text-[10px]')}
                   <span>${safe(m.name)}</span>
                   <span class="text-[11px] text-[#7A7168] font-normal">(${safe(m.babyName)})</span>
                 </button>`
@@ -216,9 +214,7 @@ const WeeklyBoardScreen = {
               data-open-mom="${safe(mom.id)}"
               class="text-right group flex items-center gap-2 min-w-0"
             >
-              <div class="w-8 h-8 rounded-full bg-[#F5E6DC] text-[#A34B2D] font-extrabold text-xs flex items-center justify-center shrink-0">
-                ${safe((mom.name || '?').charAt(0))}
-              </div>
+              ${AppUtils.renderMomAvatar(mom, 'w-9 h-9 text-xs')}
               <div class="min-w-0">
                 <div class="text-sm font-bold text-[#2E2A27] group-hover:text-[#D97757] transition truncate">
                   ${safe(mom.name)}

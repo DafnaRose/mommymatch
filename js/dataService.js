@@ -217,7 +217,8 @@ const DataService = (() => {
             usesPacifier: Boolean(profileData.usesPacifier),
             allergies: profileData.allergies || '',
             notes: profileData.notes || '',
-            phone: profileData.phone || ''
+            phone: profileData.phone || '',
+            babyPhoto: profileData.babyPhoto || ''
           };
           saveState(state);
           return state.moms[idx];
@@ -232,7 +233,8 @@ const DataService = (() => {
         usesPacifier: Boolean(profileData.usesPacifier),
         allergies: profileData.allergies || '',
         notes: profileData.notes || '',
-        phone: profileData.phone || ''
+        phone: profileData.phone || '',
+        babyPhoto: profileData.babyPhoto || ''
       };
       state.moms.push(newMom);
       this.setActiveMomId(newMom.id);

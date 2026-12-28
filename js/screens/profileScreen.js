@@ -13,7 +13,8 @@ const ProfileScreen = {
       usesPacifier: true,
       allergies: '',
       notes: '',
-      phone: ''
+      phone: '',
+      babyPhoto: ''
     };
 
     const currentAgeText = data.babyBirthDate
@@ -93,6 +94,30 @@ const ProfileScreen = {
           </div>
 
           <form id="profile-form" class="space-y-3.5" novalidate>
+            <!-- תמונת התינוק/ת (אופציונלי) -->
+            <div class="p-3.5 rounded-2xl bg-[#FCF9F6] border border-[#EAE0D5] flex items-center gap-3.5">
+              <div id="baby-photo-preview" class="shrink-0">
+                ${AppUtils.renderMomAvatar(data, 'w-14 h-14 text-lg')}
+              </div>
+              <div class="min-w-0 flex-1 space-y-1.5">
+                <div class="text-xs font-bold text-[#3E3833]">תמונת התינוק / תינוקת <span class="text-[#8A8076] font-normal">(אופציונלי)</span></div>
+                <div class="text-[11px] text-[#7A7168]">תופיע בלוח השבועי ובמאץ׳ים שקובעים.</div>
+                <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                  <label class="cursor-pointer inline-flex items-center px-3 py-1.5 rounded-xl bg-white border border-[#E5DDD5] text-xs font-bold text-[#2E2A27] hover:bg-[#F5EFE9] transition">
+                    <span>📷 ${data.babyPhoto ? 'החלפת תמונה' : 'העלאת תמונה'}</span>
+                    <input id="inp-baby-photo" type="file" accept="image/*" class="sr-only" />
+                  </label>
+                  <button
+                    type="button"
+                    id="btn-remove-baby-photo"
+                    class="${data.babyPhoto ? '' : 'hidden'} text-xs font-semibold text-rose-700 hover:underline px-1.5 py-1"
+                  >
+                    הסרה
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <!-- 1. שם האמא -->
             <div>
               <label for="inp-mom-name" class="block text-xs font-bold text-[#3E3833] mb-1">
@@ -285,6 +310,44 @@ const ProfileScreen = {
     return {
       html,
       bind(container) {
+        let currentBabyPhoto = data.babyPhoto || '';
+        const photoInput = container.querySelector('#inp-baby-photo');
+        const photoPreview = container.querySelector('#baby-photo-preview');
+        const removePhotoBtn = container.querySelector('#btn-remove-baby-photo');
+
+        const refreshPhotoPreview = () => {
+          if (!photoPreview) return;
+          photoPreview.innerHTML = AppUtils.renderMomAvatar(
+            { ...data, babyPhoto: currentBabyPhoto },
+            'w-14 h-14 text-lg'
+          );
+          if (removePhotoBtn) {
+            removePhotoBtn.classList.toggle('hidden', !currentBabyPhoto);
+          }
+        };
+
+        if (photoInput) {
+          photoInput.addEventListener('change', async () => {
+            const file = photoInput.files && photoInput.files[0];
+            if (!file) return;
+            try {
+              currentBabyPhoto = await AppUtils.compressImageToDataUrl(file, 180, 0.78);
+              refreshPhotoPreview();
+              if (onShowToast) onShowToast('התמונה נטענה — לחצי שמירה למטה ✓');
+            } catch (err) {
+              if (onShowToast) onShowToast('לא הצלחנו לטעון את התמונה, נסי קובץ אחר.');
+            }
+          });
+        }
+
+        if (removePhotoBtn) {
+          removePhotoBtn.addEventListener('click', () => {
+            currentBabyPhoto = '';
+            if (photoInput) photoInput.value = '';
+            refreshPhotoPreview();
+          });
+        }
+
         const birthInput = container.querySelector('#inp-birth-date');
         const agePreview = container.querySelector('#live-age-preview');
         if (birthInput && agePreview) {
@@ -328,7 +391,8 @@ const ProfileScreen = {
               usesPacifier,
               allergies,
               notes,
-              phone
+              phone,
+              babyPhoto: currentBabyPhoto
             });
           });
         }

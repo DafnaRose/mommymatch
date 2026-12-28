@@ -65,9 +65,7 @@ const App = (() => {
     body.innerHTML = `
       <div class="space-y-4">
         <div class="flex items-center gap-3">
-          <div class="w-12 h-12 rounded-full bg-[#F5E6DC] text-[#A34B2D] font-extrabold text-lg flex items-center justify-center shrink-0">
-            ${safe((mom.name || '?').charAt(0))}
-          </div>
+          ${AppUtils.renderMomAvatar(mom, 'w-14 h-14 text-lg')}
           <div>
             <h3 class="text-lg font-extrabold text-[#2E2A27]">${safe(mom.name)}</h3>
             <p class="text-xs text-[#6B645C]">
@@ -183,9 +181,12 @@ const App = (() => {
           </p>
         </div>
 
-        <div class="p-3.5 rounded-2xl bg-[#FCF9F6] border border-[#ECE4DC] text-xs text-[#3E3833]">
-          <div class="font-extrabold text-sm text-[#2E2A27]">${safe(otherMom.name)} (אמא של ${safe(otherMom.babyName)})</div>
-          <div class="text-[#6B645C] mt-0.5">${safe(matchForMom.roleSummary)}</div>
+        <div class="p-3.5 rounded-2xl bg-[#FCF9F6] border border-[#ECE4DC] text-xs text-[#3E3833] flex items-center justify-center gap-3 text-right">
+          ${AppUtils.renderMomAvatar(otherMom, 'w-12 h-12 text-base')}
+          <div>
+            <div class="font-extrabold text-sm text-[#2E2A27]">${safe(otherMom.name)} (אמא של ${safe(otherMom.babyName)})</div>
+            <div class="text-[#6B645C] mt-0.5">${safe(matchForMom.roleSummary)}</div>
+          </div>
         </div>
 
         <button
@@ -297,9 +298,7 @@ const App = (() => {
                 class="w-full flex items-center justify-between p-3.5 rounded-2xl bg-[#FCF9F6] border border-[#E5DDD5] hover:border-[#D97757] hover:bg-[#FFF6F1] transition text-right"
               >
                 <div class="flex items-center gap-3">
-                  <div class="w-9 h-9 rounded-full bg-[#F5E6DC] text-[#A34B2D] font-extrabold text-sm flex items-center justify-center">
-                    ${safe((m.name || '?').charAt(0))}
-                  </div>
+                  ${AppUtils.renderMomAvatar(m, 'w-10 h-10 text-sm')}
                   <div>
                     <div class="text-sm font-extrabold text-[#2E2A27]">${safe(m.name)}</div>
                     <div class="text-[11px] text-[#7A7168]">אמא של ${safe(m.babyName)}</div>
